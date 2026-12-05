@@ -1,0 +1,39 @@
+on: [push, pull_request]
+name: mutation
+
+permissions:
+  contents: read
+
+jobs:
+  gooze:
+    runs-on: ubuntu-latest
+    steps:
+    # gooze needs Go 1.27.3 or newer to build, so use the latest Go here
+    # (the module's go 1.13 line predates toolchain switching).
+    - uses: actions/setup-go@0aaccfd150d50ccaeb58ebd88d36e91967a5f35b #v5.4.0
+      with:
+        go-version: 1.x
+    - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 #v4.2.2
+      with:
+        fetch-depth: 0 # --diff needs the base branch history
+
+    - name: Install gooze
+      run: go install gooze.dev/pkg/gooze@v1.8.0
+
+    # Pull requests: mutate the changed lines; fails under gooze.yaml's threshold.diff.
+    - name: Mutation testing (changed lines)
+      if: github.event_name == 'pull_request'
+      env:
+        BASE_REF: ${{ github.base_ref }}
+      run: |
+        rc=0
+        gooze run --diff "origin/$BASE_REF" ./... || rc=$?
+        gooze report view -o .gooze-reports/run --format github || true
+        exit "$rc"
+
+    # Pushes: the whole module, report only.
+    - name: Mutation testing (whole module)
+      if: github.event_name == 'push'
+      run: |
+        gooze run ./...
+        gooze report view

@@ -1,2 +1,5 @@
 
 dist/
+# gooze
+.gooze-reports/
+.gooze.log
